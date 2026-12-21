@@ -1,0 +1,8 @@
+services:
+  tempo:
+    build: .
+    container_name: tempo
+    restart: unless-stopped
+    stop_grace_period: 35s
+    environment:
+      - TZ=America/New_York
