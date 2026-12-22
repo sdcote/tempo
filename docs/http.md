@@ -1,7 +1,6 @@
 # HTTP Operator Guide
 
-TempoServer provides an HTTP endpoint for monitoring Tempo. Currently, `/status`
-is the only application endpoint; no management operations are exposed.
+TempoServer provides HTTP endpoints for monitoring Tempo. No management operations are exposed.
 
 ## Configuration
 
@@ -13,7 +12,8 @@ working directory. Select another file with `-f path/to/tempo.cfg` or
 ```json
 {
   "statusServer": {
-    "port": 55290
+    "port": 55290,
+    "statisticsPath": "/statistics"
   }
 }
 ```
@@ -23,6 +23,10 @@ defaults to `55290`, as specified in the development configuration. Set it to
 an available port; an invalid value or a port already in use prevents startup.
 If the selected configuration file is missing, Tempo prints a notice and uses
 defaults; invalid or unreadable configuration files cause startup to fail.
+
+`statisticsPath` sets the exact URL path for statistics and defaults to
+`/statistics`. It must start with `/`, contain no query or fragment, and must
+not conflict with `/status`.
 
 ## Monitoring
 
@@ -39,8 +43,17 @@ A successful request returns HTTP `200`, content type `application/json`, and:
 ```
 
 This is a static response indicating that the HTTP server is responding; it
-does not check job execution, dependencies, or overall service readiness. Other
-paths return HTTP `404`. The HTTP server stops during normal Tempo shutdown.
+does not check job execution, dependencies, or overall service readiness.
+
+Request `curl http://localhost:55290/statistics` (or the configured path) for a
+JSON snapshot of the shared statistics board, including uptime, heap usage,
+counters, gauges, timers, states, and ARM metrics. Task metrics use the task
+name as a prefix: `<name>.executions` counts attempts,
+`<name>.executionTime` summarizes duration in milliseconds, and
+`<name>.exceptions` reports the number of failures in its `total` field.
+Metrics are cumulative for the lifetime of the process; a running task's timer
+is active until it completes. Other paths return HTTP `404`. The HTTP server
+stops during normal Tempo shutdown.
 
 ## Docker
 

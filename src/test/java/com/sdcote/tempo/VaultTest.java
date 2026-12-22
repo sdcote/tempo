@@ -11,6 +11,8 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Map;
@@ -43,30 +45,54 @@ class VaultTest {
         assertNull(Tempo.getVault());
     }
 
-    /** Verifies an absent section disables the vault and invalid providers fail. */
+    /** Verifies missing vault settings use a no-op vault and invalid providers fail. */
     @Test
     void handlesAbsentAndInvalidProvider(@TempDir Path directory) throws Exception {
-        Tempo.useDefaultConfig();
-        Tempo.initVault();
-        assertNull(Tempo.getVault());
         Path config = directory.resolve("tempo.cfg");
+        for (String contents : new String[]{"", "  \n", "{}", "{\"vault\":{}}", "{\"vault\":{\"provider\":\"  \"}}"}) {
+            Files.writeString(config, contents);
+            Main.loadConfiguration(config.toString());
+            ByteArrayOutputStream output = new ByteArrayOutputStream();
+            PrintStream original = System.out;
+            try (PrintStream captured = new PrintStream(output)) {
+                System.setOut(captured);
+                Main.initLogging();
+                Tempo.initVault();
+                assertInstanceOf(NullVault.class, Tempo.getVault());
+                assertNull(Tempo.getVault().getEntry("missing"));
+                assertTrue(output.toString().contains("No vault specified"));
+            } finally {
+                System.setOut(original);
+            }
+        }
+        Main.loadConfiguration(directory.resolve("missing.cfg").toString());
+        Main.initLogging();
+        Tempo.initVault();
+        assertInstanceOf(NullVault.class, Tempo.getVault());
+        assertNull(Tempo.getVault().getEntry("missing"));
         Files.writeString(config, "{\"vault\":{\"provider\":\"missing.Provider\"}}");
-        Tempo.readConfig(config.toString());
-        assertThrows(IllegalStateException.class, Tempo::initVault);
-        Files.writeString(config, "{\"vault\":{}}");
         Tempo.readConfig(config.toString());
         assertThrows(IllegalStateException.class, Tempo::initVault);
     }
 
-    /** Verifies the local provider requires the system password. */
+    /** Verifies a local vault without a system password falls back to a no-op vault. */
     @Test
     void localProviderRequiresPassword(@TempDir Path directory) throws Exception {
         Path vault = Files.createFile(directory.resolve("tempo.vault"));
         Path config = directory.resolve("tempo.cfg");
-        Files.writeString(config, "{\"vault\":{\"provider\":\"Local\",\"properties\":{\"filename\":\"" + vault.toString().replace('\\', '/') + "\",\"password\":\"ignored\"}}}");
-        Tempo.readConfig(config.toString());
-        IllegalStateException failure = assertThrows(IllegalStateException.class, Tempo::initVault);
-        assertTrue(failure.getCause().getMessage().contains("password"));
+        for (String provider : new String[]{"Local", " lOcAl ", "coyote.commons.vault.provider.Local"}) {
+            Files.writeString(config, "{\"vault\":{\"provider\":\"" + provider + "\",\"properties\":{\"filename\":\"" + vault.toString().replace('\\', '/') + "\",\"password\":\"ignored\"}}}");
+            Tempo.readConfig(config.toString());
+            for (String password : new String[]{"", "  "}) {
+                System.setProperty("vault.password", password);
+                Tempo.initVault();
+                assertInstanceOf(NullVault.class, Tempo.getVault());
+                assertNull(Tempo.getVault().getEntry("missing"));
+            }
+            System.clearProperty("vault.password");
+            Tempo.initVault();
+            assertInstanceOf(NullVault.class, Tempo.getVault());
+        }
     }
 
     /** Opens an encrypted MiniVault using the configured local provider. */

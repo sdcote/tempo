@@ -17,6 +17,9 @@ If the selected file is missing, Tempo prints a notice and continues with an
 empty configuration and the defaults described below. Invalid or unreadable
 configuration files still cause startup to fail.
 
+Each runtime has a generated instance identifier and can optionally be named.
+See the [instance operator guide](docs/instance.md) for configuration and Docker examples.
+
 The supplied configuration enables a local vault and requires a vault file and
 the `vault.password` Java system property before startup. See the
 [vault operator guide](docs/vault.md) for setup, Docker, and other providers.
@@ -29,7 +32,8 @@ The `logging.formatter` setting selects `default` (the default) or `console`.
 See the [logging operator guide](docs/logging.md) for examples and details.
 
 The `statusServer.port` setting controls the HTTP health server's listening
-port and defaults to `55290`. Its `/status` endpoint returns healthy JSON.
+port and defaults to `55290`. Its `/status` endpoint returns healthy JSON, and
+`/statistics` exposes task and runtime metrics as JSON.
 See the [HTTP operator guide](docs/http.md) for configuration and Docker access.
 
 See the [task configuration guide](docs/tasks.md) for task settings and known

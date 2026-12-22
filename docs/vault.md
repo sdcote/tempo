@@ -1,6 +1,6 @@
 # Vault Configuration
 
-Tempo loads an optional JVault provider from the global JSON configuration before starting the server. If the `vault` section is absent, no vault is loaded. If it is present but invalid or the provider cannot open its vault, startup fails.
+Tempo loads an optional JVault provider from the global JSON configuration before starting the server. If the configuration or `vault` section is missing or empty, `vault.provider` is missing or blank, or the Local provider's `vault.password` system property is missing or blank, Tempo logs an error and continues with a no-op vault; all lookups return no entry. If a specified provider is invalid or cannot open its vault for another reason, startup fails.
 
 ## Local encrypted vault
 
@@ -34,7 +34,7 @@ docker run --mount type=bind,src=/secure/tempo.vault,dst=/app/tempo.vault,readon
   -e 'JAVA_TOOL_OPTIONS=-Dvault.password=your-password' your-tempo-image
 ```
 
-Mount a replacement JSON file at `/app/tempo.cfg` to change provider settings. The default configuration is now loaded at this path in the container. A missing configuration file causes Tempo to use an empty configuration, without a vault.
+Mount a replacement JSON file at `/app/tempo.cfg` to change provider settings. The default configuration is now loaded at this path in the container. A missing configuration file causes Tempo to use an empty configuration and the no-op vault.
 
 ## Other providers
 

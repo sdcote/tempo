@@ -18,4 +18,11 @@ public interface TempoTask extends ScheduledJob {
      * @throws Exception if initialization fails
      */
     void initialize() throws Exception;
+
+    /**
+     * Requests cooperative termination of an ongoing execution. Implementations
+     * should return promptly and arrange for execute to finish safely.
+     */
+    default void requestStop() {
+    }
 }

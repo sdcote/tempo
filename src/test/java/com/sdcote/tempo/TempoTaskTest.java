@@ -1,5 +1,6 @@
 package com.sdcote.tempo;
 
+import com.sdcote.tempo.task.Heartbeat;
 import coyote.commons.cfg.Config;
 import org.junit.jupiter.api.Test;
 
@@ -114,7 +115,7 @@ class TempoTaskTest {
     /** Verifies the existing jobs implement the lifecycle. */
     @Test
     void builtInJobsAreTempoTasks() throws Exception {
-        for (TempoTask task : List.of(new HeartbeatJob(), new SyncJob())) {
+        for (TempoTask task : List.of(new Heartbeat(), new SyncJob())) {
             assertInstanceOf(AbstractTempoTask.class, task);
             task.configure(new Config());
             task.initialize();

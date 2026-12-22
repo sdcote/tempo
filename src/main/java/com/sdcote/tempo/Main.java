@@ -16,19 +16,23 @@ import coyote.commons.log.ConsoleFormatter;
 import coyote.commons.log.DefaultFormatter;
 import coyote.commons.log.Log;
 import coyote.commons.rtw.Symbols;
+import coyote.commons.rtw.TransformEngineFactory;
 import coyote.commons.rtw.context.OperationalContext;
 import coyote.commons.template.SymbolTable;
 
 import java.io.IOException;
 import java.nio.file.NoSuchFileException;
 import java.text.ParseException;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.WeakHashMap;
-import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
@@ -49,6 +53,14 @@ public class Main {
     private static final String CRON = "cron";
     private static final String TASK_CONFIG = "config";
     private static final Map<ScheduledExecutorService, Set<String>> TASK_NAMES = new WeakHashMap<>();
+    private static final Map<ScheduledExecutorService, TaskState> TASK_STATES = new WeakHashMap<>();
+
+    /** State protected by the Main class monitor. */
+    private static class TaskState {
+        final Set<TempoTask> running = new HashSet<>();
+        final Set<ScheduledFuture<?>> scheduled = new HashSet<>();
+        boolean stopping;
+    }
     /**
      * The command line arguments used to invoke the system
      */
@@ -58,7 +70,17 @@ public class Main {
     /**
      * The component responsible for tracking operational statistics for all the components in this runtime
      */
-    protected final StatBoard stats = new StatBoardImpl();
+    private static final StatBoard stats = new StatBoardImpl();
+    static {
+        stats.setId(Tempo.getInstanceId());
+        stats.enableTiming(true);
+        stats.enableGauges(true);
+    }
+
+    /** Returns the statistics board shared by the service and its tasks. */
+    public static StatBoard getStatBoard() {
+        return stats;
+    }
     /**
      * The operational context for this job, providing a shared space for job components to communicate.
      */
@@ -71,6 +93,8 @@ public class Main {
         parseArgs(args);
         loadConfiguration(configurationFileName);
         initLogging();
+        Tempo.initInstanceName();
+        logInstanceIdentity();
         initSymbols();
         Tempo.initVault();
 
@@ -86,21 +110,14 @@ public class Main {
         }
 
         // create the scheduler
-        scheduler = Executors.newScheduledThreadPool(2);
+        ScheduledThreadPoolExecutor taskExecutor = new ScheduledThreadPoolExecutor(2);
+        taskExecutor.prestartAllCoreThreads();
+        scheduler = taskExecutor;
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             Log.info("Shutdown signal received. Stopping scheduler...");
             server.stop();
-            scheduler.shutdown();
-            try {
-                if (!scheduler.awaitTermination(25, TimeUnit.SECONDS)) {
-                    Log.warn("Forced shutdown after timeout.");
-                    scheduler.shutdownNow();
-                }
-            } catch (InterruptedException e) {
-                scheduler.shutdownNow();
-                Thread.currentThread().interrupt();
-            }
+            shutdownExecutor(scheduler);
             Tempo.closeVault();
             Log.info("Tempo service stopped cleanly.");
         }));
@@ -108,10 +125,18 @@ public class Main {
         try {
             scheduleJobs(scheduler, Tempo.getConfig());
         } catch (RuntimeException e) {
-            scheduler.shutdownNow();
+            shutdownExecutor(scheduler);
             server.stop();
             Tempo.closeVault();
             throw e;
+        }
+    }
+
+    /** Logs the runtime identity after logging and configuration are initialized. */
+    static void logInstanceIdentity() {
+        Log.info("Instance identifier: " + Tempo.getInstanceId());
+        if (Tempo.getInstanceName() != null) {
+            Log.info("Instance name: " + Tempo.getInstanceName());
         }
     }
 
@@ -236,6 +261,7 @@ public class Main {
         }
         symbols.put(Symbols.JOB_DIRECTORY, System.getProperty(CoyoteEnvironment.APP_HOME));
         symbols.put(Symbols.WORK_DIRECTORY, System.getProperty(CoyoteEnvironment.APP_WORK));
+        TransformEngineFactory.setSymbols(symbols);
     }
     
     /**
@@ -302,6 +328,10 @@ public class Main {
             TempoTask job,
             Config config,
             CronEntry cron) {
+        TaskState state = TASK_STATES.computeIfAbsent(scheduler, ignored -> new TaskState());
+        if (state.stopping || scheduler.isShutdown()) {
+            throw new RejectedExecutionException("Scheduler is shutting down");
+        }
         String name = job.name();
         if (name == null || name.isBlank()) {
             Log.error("Task name must not be blank; task not loaded.");
@@ -320,22 +350,31 @@ public class Main {
         }
         AtomicBoolean running = new AtomicBoolean(false);
         Runnable execution = () -> {
-            if (!running.compareAndSet(false, true)) {
-                Log.info("[" + job.name() + "] Skipped overlapping execution.");
-                return;
+            synchronized (Main.class) {
+                if (state.stopping) {
+                    return;
+                }
+                if (!running.compareAndSet(false, true)) {
+                    Log.info("[" + job.name() + "] Skipped overlapping execution.");
+                    return;
+                }
+                state.running.add(job);
             }
             try {
-                job.execute();
+                AbstractTempoTask.executeInstrumented(job);
             } catch (Throwable t) {
                 Log.error("[" + job.name() + "] Job failed", t);
             } finally {
-                running.set(false);
+                synchronized (Main.class) {
+                    state.running.remove(job);
+                    running.set(false);
+                }
             }
         };
         if (cron == null) {
-            scheduler.schedule(execution, 0, TimeUnit.MILLISECONDS);
+            rememberScheduled(state, scheduler.schedule(execution, 0, TimeUnit.MILLISECONDS));
         } else {
-            scheduleNext(scheduler, cron, execution);
+            scheduleNext(scheduler, state, cron, execution);
         }
         names.add(name);
     }
@@ -347,23 +386,72 @@ public class Main {
      * @param cron task schedule
      * @param execution guarded task execution
      */
-    private static void scheduleNext(ScheduledExecutorService scheduler, CronEntry cron, Runnable execution) {
+    private static synchronized void scheduleNext(ScheduledExecutorService scheduler, TaskState state, CronEntry cron, Runnable execution) {
         long next = cron.getNextTime();
-        if (next == Long.MAX_VALUE || scheduler.isShutdown()) {
+        if (next == Long.MAX_VALUE || state.stopping || scheduler.isShutdown()) {
             return;
         }
         try {
-            scheduler.schedule(() -> {
+            rememberScheduled(state, scheduler.schedule(() -> {
                 try {
                     execution.run();
                 } finally {
-                    scheduleNext(scheduler, cron, execution);
+                    scheduleNext(scheduler, state, cron, execution);
                 }
-            }, Math.max(0, next - System.currentTimeMillis()), TimeUnit.MILLISECONDS);
+            }, Math.max(0, next - System.currentTimeMillis()), TimeUnit.MILLISECONDS));
         } catch (RejectedExecutionException e) {
             if (!scheduler.isShutdown()) {
                 throw e;
             }
+        }
+    }
+
+    /** Records a pending execution, discarding completed futures. Caller holds the class monitor. */
+    private static void rememberScheduled(TaskState state, ScheduledFuture<?> future) {
+        state.scheduled.removeIf(ScheduledFuture::isDone);
+        if (future != null) {
+            state.scheduled.add(future);
+        }
+    }
+
+    /** Cancels pending executions, signals running tasks and waits for their completion. */
+    static void shutdownExecutor(ScheduledExecutorService executor) {
+        List<TempoTask> running;
+        synchronized (Main.class) {
+            TaskState state = TASK_STATES.computeIfAbsent(executor, ignored -> new TaskState());
+            state.stopping = true;
+            for (ScheduledFuture<?> future : state.scheduled) {
+                future.cancel(false);
+            }
+            state.scheduled.clear();
+            if (executor instanceof ScheduledThreadPoolExecutor scheduledExecutor) {
+                scheduledExecutor.setExecuteExistingDelayedTasksAfterShutdownPolicy(false);
+                scheduledExecutor.setContinueExistingPeriodicTasksAfterShutdownPolicy(false);
+            }
+            executor.shutdown();
+            running = new ArrayList<>(state.running);
+        }
+        if (running.isEmpty()) {
+            Log.info("No tasks are running.");
+        }
+        for (TempoTask task : running) {
+            Log.info("Requesting termination of running task: " + task.name());
+            try {
+                task.requestStop();
+            } catch (Throwable t) {
+                Log.error("[" + task.name() + "] Stop request failed", t);
+            }
+        }
+        boolean interrupted = false;
+        while (!executor.isTerminated()) {
+            try {
+                executor.awaitTermination(Long.MAX_VALUE, TimeUnit.NANOSECONDS);
+            } catch (InterruptedException e) {
+                interrupted = true;
+            }
+        }
+        if (interrupted) {
+            Thread.currentThread().interrupt();
         }
     }
 

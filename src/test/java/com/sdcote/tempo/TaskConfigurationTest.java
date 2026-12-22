@@ -134,7 +134,7 @@ public class TaskConfigurationTest {
             System.setOut(captured);
             Log.addLogger(Log.DEFAULT_LOGGER_NAME, new ConsoleAppender(Log.getCode(Log.ERROR)));
             schedule(scheduler, "{\"tasks\":{\"first\":{" + definition + "},\"duplicate\":{" + definition
-                    + "},\"heartbeat\":{\"class\":\"com.sdcote.tempo.HeartbeatJob\","
+                    + "},\"heartbeat\":{\"class\":\"com.sdcote.tempo.task.Heartbeat\","
                     + "\"cron\":\"* * * * *\"}}}");
             schedule(scheduler, "{\"tasks\":{\"later\":{" + definition + "}}}");
             assertEquals(List.of("configure:null", "initialize"), RecordingTask.calls);

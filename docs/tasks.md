@@ -8,7 +8,7 @@ restart Tempo after changing it.
 {
   "tasks": {
     "heartbeat": {
-      "class": "com.sdcote.tempo.HeartbeatJob",
+      "class": "com.sdcote.tempo.task.Heartbeat",
       "cron": "* * * * *",
       "config": {}
     }
@@ -47,3 +47,13 @@ Each task implementation supplies its name through `name()`, independently of
 its configuration ID. Names are case-sensitive and must be nonblank and unique
 within the scheduler. A duplicate or blank name is logged as an error and the
 task is not configured, initialized, or scheduled; other tasks continue loading.
+
+On shutdown, Tempo cancels pending executions, logs the names of running tasks,
+requests that they stop, and waits for them to finish before closing the vault.
+Tasks should respond promptly and finish safely; shutdown has no timeout and can
+wait indefinitely for a task that does not terminate. Implementations may override
+`requestStop()` with a thread-safe, nonblocking signal. Tasks extending
+`AbstractTempoTask` can instead periodically check `isStopRequested()` during
+execution and release their resources before returning.
+
+See [RTW Task](rtw-task.md) for configuring read-transform-write pipelines.

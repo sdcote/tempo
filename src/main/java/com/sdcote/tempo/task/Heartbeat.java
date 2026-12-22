@@ -1,5 +1,17 @@
 package com.sdcote.tempo.task;
 
-/** Heartbeat task available in the default task package. */
-public class Heartbeat extends com.sdcote.tempo.HeartbeatJob {
+import com.sdcote.tempo.AbstractTempoTask;
+import coyote.commons.log.Log;
+
+
+public class Heartbeat extends AbstractTempoTask {
+    @Override
+    public String name() {
+        return "heartbeat";
+    }
+
+    @Override
+    public void execute() {
+        Log.info("Heartbeat");
+    }
 }
