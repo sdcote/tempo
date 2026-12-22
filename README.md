@@ -10,10 +10,30 @@ Run `mvn package` to build the executable fat JAR, then start it with:
 java -jar target/tempo.jar
 ```
 
-## Open in IntelliJ IDEA
-1. Unzip `tempo.zip`.
-2. In IntelliJ IDEA, select **Open** and choose the `tempo/pom.xml` file (or the `tempo` folder).
-3. Select **Open as Project** and ensure JDK 21 is configured under **File > Project Structure**.
+By default, Tempo reads `cfg/tempo.cfg` from the working directory. To select a
+different configuration file, use `-f path/to/config.json` or
+`--file path/to/config.json`.
+If the selected file is missing, Tempo prints a notice and continues with an
+empty configuration and the defaults described below. Invalid or unreadable
+configuration files still cause startup to fail.
+
+The supplied configuration enables a local vault and requires a vault file and
+the `vault.password` Java system property before startup. See the
+[vault operator guide](docs/vault.md) for setup, Docker, and other providers.
+
+The global configuration's `logging.categories` is a comma-separated string of
+independent, case-insensitive category names. Logs go to standard output. The
+default is `INFO,NOTICE,WARN,ERROR,FATAL`; an empty string disables all
+categories. Custom category names are also supported.
+The `logging.formatter` setting selects `default` (the default) or `console`.
+See the [logging operator guide](docs/logging.md) for examples and details.
+
+The `statusServer.port` setting controls the HTTP health server's listening
+port and defaults to `55290`. Its `/status` endpoint returns healthy JSON.
+See the [HTTP operator guide](docs/http.md) for configuration and Docker access.
+
+See the [task configuration guide](docs/tasks.md) for task settings and known
+implementation limitations.
 
 ## Build and Push via GitHub Actions
 1. Create a new GitHub repository and push this folder to the `main` branch.

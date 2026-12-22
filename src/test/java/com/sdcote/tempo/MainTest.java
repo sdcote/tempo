@@ -17,7 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MainTest {
     @Test
     void servesStatusAndStops() throws Exception {
-        Main.StatusServer server = new Main.StatusServer(0);
+        TempoServer server = new TempoServer(0);
         server.start();
         int port = server.getListeningPort();
         try {
@@ -44,7 +44,7 @@ class MainTest {
     @Test
     void startupFailsWhenPortIsOccupied() throws Exception {
         try (ServerSocket socket = new ServerSocket(0)) {
-            Main.StatusServer server = new Main.StatusServer(socket.getLocalPort());
+            TempoServer server = new TempoServer(socket.getLocalPort());
             try {
                 assertThrows(java.io.IOException.class, server::start);
             } finally {

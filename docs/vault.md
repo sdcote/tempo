@@ -1,0 +1,55 @@
+# Vault Configuration
+
+Tempo loads an optional JVault provider from the global JSON configuration before starting the server. If the `vault` section is absent, no vault is loaded. If it is present but invalid or the provider cannot open its vault, startup fails.
+
+## Local encrypted vault
+
+The supplied `cfg/tempo.cfg` selects the Commons `Local` provider:
+
+```json
+"vault": {
+  "provider": "Local",
+  "properties": {
+    "filename": "tempo.vault"
+  }
+}
+```
+
+`Local` is a case-insensitive shorthand for `coyote.commons.vault.provider.Local`; the fully qualified class name also works.
+
+Create an encrypted MiniVault file using the Commons MiniVault tool, and place it at the configured path. `filename` is required and relative paths are resolved against the process working directory, not the configuration file. The process must have permission to access the file. Supply its master password as the Java system property `vault.password`; it is passed to the provider as `password`. For example:
+
+```bash
+java -Dvault.password='your-password' -jar target/tempo.jar
+```
+
+Avoid putting passwords in configuration files, shell history, image layers, or source control. JVM command-line arguments and environment variables can be visible to other users or tooling; restrict access appropriately. The `password` property in `vault.properties` is ignored, even when the system property is absent.
+
+## Docker
+
+The container runs from `/app`, so the sample filename resolves to `/app/tempo.vault`. Mount an existing vault there, readable by the container's `appuser`, and provide the Java system property using your deployment's secret management facilities. For example, the following illustrates the wiring; replace the placeholder using a secure deployment mechanism:
+
+```bash
+docker run --mount type=bind,src=/secure/tempo.vault,dst=/app/tempo.vault,readonly \
+  -e 'JAVA_TOOL_OPTIONS=-Dvault.password=your-password' your-tempo-image
+```
+
+Mount a replacement JSON file at `/app/tempo.cfg` to change provider settings. The default configuration is now loaded at this path in the container. A missing configuration file causes Tempo to use an empty configuration, without a vault.
+
+## Other providers
+
+Set `provider` to a provider class available on the runtime classpath. Apart from the `Local` shorthand, simple class names are resolved case-sensitively in `coyote.commons.vault.provider`; a fully qualified class name supports external providers. CyberArk and Azure shorthands are not currently defined. The class must implement `coyote.commons.vault.Provider` and expose a public no-argument constructor. Add external provider dependencies to the runtime image or application classpath.
+
+When using `java -jar`, the JVM ignores a separate `-cp` option. Package the provider and its dependencies in the application JAR, or launch `com.sdcote.tempo.Main` with a classpath containing `tempo.jar` and the provider JARs.
+
+```json
+"vault": {
+  "provider": "com.example.RemoteProvider",
+  "method": "HTTPS",
+  "properties": {
+    "endpoint": "https://vault.example.com"
+  }
+}
+```
+
+`method` is optional and its meaning is provider-specific. Each string in `properties` is passed to the provider by name, except `password`, which comes exclusively from `vault.password` if set. Consult the provider's documentation for supported methods, properties, authentication, and lifecycle requirements. `VaultBuilder` invokes the provider factory; Tempo does not call `open()` a second time and closes the resulting vault on shutdown.

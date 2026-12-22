@@ -1,8 +1,8 @@
 package com.sdcote.tempo;
 
-import coyote.commons.Log;
+import coyote.commons.log.Log;
 
-public class SyncJob implements ScheduledJob {
+public class SyncJob extends AbstractTempoTask {
     @Override
     public String name() {
         return "data-sync";

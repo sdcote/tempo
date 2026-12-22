@@ -35,4 +35,9 @@
 * All unit tests must be written in JUnit 6
 * Use Mockito 5 in Unit tests when appropriate.
 
-
+## Documentation
+* Generate usage (operator/user) documentation for all configurable elements of the application.
+* Write clear and concise documentation for all configurable elements of the application.
+* Use Markdown format for documentation.
+* Include examples and usage instructions wherever possible.
+* Use the conventions and style guidelines established in the `../commons/` repository (`docs/` subdirectory) for documentation.

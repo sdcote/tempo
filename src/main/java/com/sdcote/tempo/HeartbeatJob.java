@@ -1,9 +1,9 @@
 package com.sdcote.tempo;
 
-import coyote.commons.Log;
+import coyote.commons.log.Log;
 
 
-public class HeartbeatJob implements ScheduledJob {
+public class HeartbeatJob extends AbstractTempoTask {
     @Override
     public String name() {
         return "heartbeat";
@@ -11,6 +11,6 @@ public class HeartbeatJob implements ScheduledJob {
 
     @Override
     public void execute() {
-        Log.info("Service alive");
+        Log.info("Heartbeat");
     }
 }
