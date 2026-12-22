@@ -1,8 +1,8 @@
 # Task Configuration
 
-Tempo reads global JSON configuration from `cfg/tempo.cfg` by default. Select a
-different file with `-f path/to/tempo.cfg` or `--file path/to/tempo.cfg`, and
-restart Tempo after changing it.
+Tempo reads global JSON configuration from `tempo.cfg` in the working directory
+by default. Select a different file with `-f path/to/tempo.cfg` or
+`--file path/to/tempo.cfg`, and restart Tempo after changing it.
 
 ```json
 {

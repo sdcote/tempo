@@ -1,7 +1,7 @@
 # Logging Operator Guide
 
 Tempo reads logging settings from the `logging` object in its global JSON
-configuration. The default file is `cfg/tempo.cfg`, relative to the working
+configuration. The default file is `tempo.cfg`, relative to the working
 directory. Choose another file with `-f path/to/tempo.cfg` or
 `--file path/to/tempo.cfg`. Restart Tempo after changing the file.
 
@@ -17,8 +17,8 @@ directory. Choose another file with `-f path/to/tempo.cfg` or
 ```
 
 Both settings are optional. If the `logging` object or a setting is omitted,
-Tempo uses the defaults shown above. The development configuration in
-`cfg/tempo.cfg` explicitly specifies these defaults.
+Tempo uses the defaults shown above. The example configuration in
+`cfg/tempo.cfg` explicitly specifies these defaults when selected.
 
 ### Categories
 

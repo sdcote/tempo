@@ -22,12 +22,13 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class MainTest {
-    /** Verifies default startup without a password remains running with the supplied configuration. */
+    /** Verifies startup reads the working-directory configuration instead of the example directory. */
     @Test
     void startsWithoutArgumentsOrVaultPassword(@TempDir Path directory) throws Exception {
         Path configDirectory = Files.createDirectory(directory.resolve("cfg"));
         String config = Files.readString(Path.of("cfg", "tempo.cfg")).replace("\"port\": 55290", "\"port\": 0");
-        Files.writeString(configDirectory.resolve("tempo.cfg"), config);
+        Files.writeString(configDirectory.resolve("tempo.cfg"), "{\"name\":\"wrong-config\"}");
+        Files.writeString(directory.resolve("tempo.cfg"), config.replaceFirst("\\{", "{\"name\":\"working-config\","));
         String classpath = Arrays.stream(System.getProperty("java.class.path").split(java.util.regex.Pattern.quote(File.pathSeparator)))
                 .map(entry -> Path.of(entry).toAbsolutePath().toString()).collect(Collectors.joining(File.pathSeparator));
         ProcessBuilder builder = new ProcessBuilder(Path.of(System.getProperty("java.home"), "bin", "java").toString(),
@@ -46,6 +47,9 @@ class MainTest {
             process.destroyForcibly();
             process.waitFor();
         }
+        String output = new String(process.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8);
+        assertTrue(output.contains("Instance name: working-config"), output);
+        assertFalse(output.contains("wrong-config"), output);
     }
     @Test
     void servesStatusAndStops() throws Exception {

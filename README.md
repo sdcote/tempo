@@ -10,9 +10,11 @@ Run `mvn package` to build the executable fat JAR, then start it with:
 java -jar target/tempo.jar
 ```
 
-By default, Tempo reads `cfg/tempo.cfg` from the working directory. To select a
+By default, Tempo reads `tempo.cfg` from the working directory. To select a
 different configuration file, use `-f path/to/config.json` or
 `--file path/to/config.json`.
+Files in `cfg/`, including `cfg/tempo.cfg`, are examples and are not loaded
+unless explicitly selected or copied to the working directory as `tempo.cfg`.
 If the selected file is missing, Tempo prints a notice and continues with an
 empty configuration and the defaults described below. Invalid or unreadable
 configuration files still cause startup to fail.
@@ -20,8 +22,8 @@ configuration files still cause startup to fail.
 Each runtime has a generated instance identifier and can optionally be named.
 See the [instance operator guide](docs/instance.md) for configuration and Docker examples.
 
-The supplied configuration enables a local vault and requires a vault file and
-the `vault.password` Java system property before startup. See the
+The example `cfg/tempo.cfg` selects a local vault; enabling it requires a vault file
+and the `vault.password` Java system property. See the
 [vault operator guide](docs/vault.md) for setup, Docker, and other providers.
 
 The global configuration's `logging.categories` is a comma-separated string of

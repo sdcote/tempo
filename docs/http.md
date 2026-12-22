@@ -5,7 +5,7 @@ TempoServer provides HTTP endpoints for monitoring Tempo. No management operatio
 ## Configuration
 
 Tempo reads the HTTP settings from the `statusServer` object in its global JSON
-configuration. The default file is `cfg/tempo.cfg`, relative to the process
+configuration. The default file is `tempo.cfg`, relative to the process
 working directory. Select another file with `-f path/to/tempo.cfg` or
 `--file path/to/tempo.cfg`. Restart Tempo after changing the configuration.
 
@@ -57,9 +57,9 @@ stops during normal Tempo shutdown.
 
 ## Docker
 
-The image uses `/app` as its working directory and loads `/app/cfg/tempo.cfg`
-by default. To change the port, mount a complete replacement configuration at
-that path and restart the container. Include any other required settings, such
+The image uses `/app` as its working directory and looks for `/app/tempo.cfg`
+by default; the image does not supply this file. To change the port, mount a
+complete configuration at that path and restart the container. Include any other required settings, such
 as the vault configuration; see the [vault guide](vault.md).
 
 The supplied `docker-compose.yml` does not publish the HTTP port to the host.

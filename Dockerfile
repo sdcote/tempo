@@ -8,7 +8,6 @@ RUN groupadd --system appuser && useradd --system --gid appuser appuser
 
 WORKDIR /app
 COPY target/tempo.jar /app/tempo.jar
-COPY cfg/tempo.cfg /app/cfg/tempo.cfg
 COPY supervisord.conf /etc/supervisor/conf.d/supervisord.conf
 
 RUN chown -R appuser:appuser /app
